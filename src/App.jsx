@@ -98,35 +98,6 @@ function AppContent() {
     };
 
     useEffect(() => {
-        const handleResize = () => {
-            const menuBtn = document.getElementById('menuBtn');
-            if (window.innerWidth <= 768) {
-                if (menuBtn) menuBtn.style.display = 'block';
-            } else {
-                if (menuBtn) menuBtn.style.display = 'none';
-                setSidebarOpen(false);
-            }
-        };
-        handleResize();
-        window.addEventListener('resize', handleResize);
-        return () => window.removeEventListener('resize', handleResize);
-    }, []);
-
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            const sidebar = document.getElementById('sidebar');
-            const menuBtn = document.getElementById('menuBtn');
-            if (window.innerWidth <= 768 && sidebarOpen) {
-                if (sidebar && !sidebar.contains(e.target) && e.target !== menuBtn) {
-                    setSidebarOpen(false);
-                }
-            }
-        };
-        document.addEventListener('click', handleClickOutside);
-        return () => document.removeEventListener('click', handleClickOutside);
-    }, [sidebarOpen]);
-
-    useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') setModalOpen(false);
         };
@@ -141,6 +112,7 @@ function AppContent() {
     const switchView = (view, folderId = null) => {
         setCurrentView(view);
         setCurrentFolderId(folderId);
+        setSidebarOpen(false);
         if (view === 'folder' && folderId) {
             incrementFolderUsage(folderId);
         }
@@ -369,12 +341,15 @@ function AppContent() {
             
             <UserBar 
                 toggleSidebarMobile={toggleSidebarMobile} 
+                sidebarOpen={sidebarOpen}
                 exportJSON={exportJSON}
                 openImport={() => setImportOpen(true)}
             />
             
             <div className="app-layout" id="appLayout">
                 <Sidebar 
+                    isOpen={sidebarOpen}
+                    onClose={() => setSidebarOpen(false)}
                     switchView={switchView}
                     createFolder={createFolder}
                     renameFolder={renameFolder}

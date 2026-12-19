@@ -185,3 +185,22 @@
 .tool-row.reorder-active {
     cursor: grab;
 }
+
+@media(max-width: 768px) {
+    .tool-row .tool-meta {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .tool-row .tool-name, .tool-row .tool-url {
+        max-width: 100%;
+    }
+
+    .tool-row .folder-badge {
+        max-width: 76px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

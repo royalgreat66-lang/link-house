@@ -25,3 +25,18 @@
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
+
+@media(max-width: 768px) {
+    .stats-bar {
+        gap: 16px 26px;
+        padding: 8px 0 32px;
+    }
+
+    .stat-value {
+        font-size: 1.4rem;
+    }
+
+    .stat-label {
+        font-size: 0.65rem;
+    }
+}

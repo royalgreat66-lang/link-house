@@ -53,3 +53,38 @@
     border-color: var(--accent);
     color: var(--accent-light);
 }
+
+#menuBtn {
+    display: none;
+}
+
+@media(max-width: 768px) {
+    #userBar {
+        padding: 8px 12px;
+        gap: 10px;
+    }
+
+    #menuBtn {
+        display: block;
+        flex-shrink: 0;
+        font-size: 1rem;
+    }
+
+    #userEmail {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #userBar .export-btn, #userBar .signout-btn {
+        white-space: nowrap;
+    }
+}
+
+@media(max-width: 480px) {
+    #userEmail {
+        display: none;
+    }
+}

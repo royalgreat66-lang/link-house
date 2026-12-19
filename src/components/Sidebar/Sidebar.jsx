@@ -5,7 +5,7 @@ import FolderModal from '../FolderModal/FolderModal';
 import ConfirmModal from '../ConfirmModal/ConfirmModal';
 import './Sidebar.css';
 
-export default function Sidebar({ switchView, createFolder, renameFolder, deleteFolder }) {
+export default function Sidebar({ isOpen, onClose, switchView, createFolder, renameFolder, deleteFolder }) {
     const { folders, tools, currentView, currentFolderId } = useApp();
     const [folderModalOpen, setFolderModalOpen] = useState(false);
     const [confirmModalOpen, setConfirmModalOpen] = useState(false);
@@ -63,7 +63,8 @@ export default function Sidebar({ switchView, createFolder, renameFolder, delete
 
     return (
         <>
-            <aside className="sidebar" id="sidebar">
+            {isOpen && <div className="sidebar-backdrop" onClick={onClose}></div>}
+            <aside className={`sidebar ${isOpen ? 'open' : ''}`} id="sidebar">
                 <div className="sidebar-section">
                     <div className="sidebar-title">Views</div>
                     <div className={`nav-item ${currentView === 'loose' ? 'active' : ''}`} onClick={() => switchView('loose')}>

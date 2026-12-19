@@ -158,12 +158,14 @@
 @media(max-width: 768px) {
     .sidebar {
         position: fixed;
-        top: 56px;
+        top: 0;
         left: 0;
         bottom: 0;
-        width: 260px;
+        width: 280px;
+        padding-top: 72px;
         transform: translateX(-100%);
-        transition: transform 0.3s;
+        visibility: hidden;
+        transition: transform 0.3s, visibility 0.3s;
         z-index: 200;
         border-right: 1px solid var(--border-primary);
         border-bottom: none;
@@ -171,5 +173,36 @@
 
     .sidebar.open {
         transform: translateX(0);
+        visibility: visible;
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 150;
+    }
+
+    /* Touch screens have no hover, so always show rename and delete */
+    .nav-actions {
+        display: flex;
+    }
+
+    .nav-item .nav-count,
+    .nav-item:hover .nav-count {
+        display: inline;
+        margin-left: 0;
+    }
+
+    .nav-item > span:nth-child(2) {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .nav-action-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 0.9rem;
     }
 }

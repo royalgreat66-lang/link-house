@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext';
 import Spinner from '../Spinner/Spinner';
 import './UserBar.css';
 
-export default function UserBar({ toggleSidebarMobile, exportJSON, openImport }) {
+export default function UserBar({ toggleSidebarMobile, sidebarOpen, exportJSON, openImport }) {
     const { user } = useApp();
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
@@ -34,8 +34,9 @@ export default function UserBar({ toggleSidebarMobile, exportJSON, openImport })
             <button 
                 className="signout-btn" 
                 onClick={toggleSidebarMobile} 
-                style={{ display: 'none' }} 
                 id="menuBtn"
+                aria-label="Menu"
+                aria-expanded={sidebarOpen}
             >
                 ☰
             </button>

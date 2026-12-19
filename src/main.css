@@ -243,9 +243,54 @@ body {
 
     .tools-list {
 
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
 
     }
 
 }
 
+@media (max-width: 768px) {
+    .main-content {
+        margin-left: 0;
+        min-width: 0;
+        overflow-x: clip;
+        padding: 40px 16px 0;
+    }
+
+    /* iPhones zoom the page when a focused field's text is under 16px */
+    #root input, #root textarea, #root select {
+        font-size: 16px;
+    }
+}
+
+/* Phones: all text is sized in rem, so a smaller root shrinks everything together */
+@media (max-width: 600px) {
+    html {
+        font-size: 14px;
+    }
+
+    /* Typed text stays 16px (see above), but the hints can match the rest */
+    #root input::placeholder, #root textarea::placeholder {
+        font-size: 0.95rem;
+    }
+
+    /* Keep the smallest labels readable */
+    #root .stat-label, #root .sidebar-title, #root .field-group label,
+    #root .folder-badge, #root .tag-pill, #root .tool-url,
+    #root .tool-source, #root .nav-count {
+        font-size: 11px;
+    }
+
+    #root .header {
+        padding: 24px 0 16px;
+    }
+
+    #root .input-section {
+        margin-bottom: 24px;
+    }
+
+    #root .tool-icon {
+        width: 40px;
+        height: 40px;
+    }
+}
