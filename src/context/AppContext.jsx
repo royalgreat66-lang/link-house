@@ -1,8 +1,31 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { db } from '../utils/supabase';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+    collection, doc, getDocsFromServer, setDoc, updateDoc, deleteDoc, writeBatch, increment
+} from 'firebase/firestore';
+import { auth, db } from '../utils/firebase';
 import { normalizeTags } from '../utils/helpers';
 
 const AppContext = createContext();
+
+const byUsage = (a, b) => (b.usage_count || 0) - (a.usage_count || 0);
+
+// Positioned links first, in order; links without a position go last, newest first
+function byPosition(a, b) {
+    const pa = a.position ?? Infinity;
+    const pb = b.position ?? Infinity;
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return new Date(b.added_at) - new Date(a.added_at);
+}
+
+// Firestore limits how much one batch can hold, so write in chunks
+async function commitInBatches(writes) {
+    for (let i = 0; i < writes.length; i += 400) {
+        const batch = writeBatch(db);
+        writes.slice(i, i + 400).forEach(write => write(batch));
+        await batch.commit();
+    }
+}
 
 export function useApp() {
     return useContext(AppContext);
@@ -17,200 +40,168 @@ export function AppProvider({ children }) {
     const [activeFilters, setActiveFilters] = useState(['all']);
     const [searchQuery, setSearchQuery] = useState('');
     const [displayMode, setDisplayMode] = useState('grid');
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(Boolean(auth));
+    const [loadError, setLoadError] = useState(null);
     const [selectMode, setSelectMode] = useState(false);
     const [reorderMode, setReorderMode] = useState(false);
     const [selectedItems, setSelectedItems] = useState(new Set());
 
-    // Get current user
-    async function getUser() {
-        const { data: { session } } = await db.auth.getSession();
-        return session?.user || null;
+    // Where this user's data lives in Firestore
+    function userCollection(name, uid = user?.uid) {
+        if (!uid) throw new Error('Not signed in — please refresh the page');
+        return collection(db, 'users', uid, name);
     }
 
-    // Load tools from database
-    async function loadTools() {
-        const currentUser = await getUser();
-        if (!currentUser) return;
-        try {
-            const { data, error } = await db.from('tools')
-                .select('*')
-                .eq('user_id', currentUser.id)
-                .order('position', { ascending: true, nullsFirst: false })
-                .order('added_at', { ascending: false });
-            if (error) throw error;
-            setTools((data || []).map(t => ({...t, tags: normalizeTags(t.tags)})));
-        } catch(e) { 
-            console.error('Load error:', e); 
-            setTools([]); 
-        }
+    // Load everything for a user. Reads from the server so being offline is
+    // reported as an error instead of looking like an empty account.
+    async function loadAll(uid) {
+        const [folderSnap, toolSnap] = await Promise.all([
+            getDocsFromServer(userCollection('folders', uid)),
+            getDocsFromServer(userCollection('tools', uid))
+        ]);
+        return {
+            folders: folderSnap.docs
+                .map(d => ({ usage_count: 0, ...d.data(), id: d.id }))
+                .sort(byUsage),
+            tools: toolSnap.docs
+                .map(d => ({ position: null, folder_id: null, ...d.data(), id: d.id }))
+                .map(t => ({ ...t, tags: normalizeTags(t.tags) }))
+                .sort(byPosition)
+        };
     }
 
-    // Load folders from database
-    async function loadFolders() {
-        const currentUser = await getUser();
-        if (!currentUser) return;
-        try {
-            const { data, error } = await db.from('folders').select('*').eq('user_id', currentUser.id).order('usage_count', { ascending: false, nullsFirst: false });
-            if (error) throw error;
-            setFolders((data || []).map(f => ({ ...f, usage_count: f.usage_count || 0 })));
-            
-            // Migrate existing folders that don't have usage_count
-            await migrateFolderUsageCounts();
-        } catch(e) { 
-            console.error('Load folders error:', e); 
-            setFolders([]); 
-        }
-    }
-
-    // Migrate folder usage counts
-    async function migrateFolderUsageCounts() {
-        const currentUser = await getUser();
-        if (!currentUser) return;
-        
-        try {
-            const foldersNeedingMigration = folders.filter(f => f.usage_count === undefined || f.usage_count === null);
-            
-            if (foldersNeedingMigration.length > 0) {
-                console.log(`Migrating ${foldersNeedingMigration.length} folders with usage_count...`);
-                
-                for (const folder of foldersNeedingMigration) {
-                    try {
-                        const { error } = await db.from('folders').update({ usage_count: 0 }).eq('id', folder.id);
-                        if (error) throw error;
-                        folder.usage_count = 0;
-                    } catch(e) {
-                        console.error(`Failed to migrate folder ${folder.id}:`, e);
-                    }
-                }
-                
-                // Re-sort after migration
-                setFolders(prev => [...prev].sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0)));
-            }
-        } catch(e) {
-            console.error('Migration error:', e);
-        }
+    async function reload() {
+        const data = await loadAll(user.uid);
+        setFolders(data.folders);
+        setTools(data.tools);
     }
 
     // Create new folder
     async function createFolder(name) {
-        const currentUser = await getUser();
-        if (!currentUser) throw new Error('Not signed in');
-        const { data, error } = await db.from('folders').insert([{ name, user_id: currentUser.id, usage_count: 0 }]).select();
-        if (error) throw error;
-        if (data && data[0]) {
-            setFolders(prev => [...prev, { ...data[0], usage_count: 0 }]);
-        }
-        return data?.[0];
+        const ref = doc(userCollection('folders'));
+        const folder = { name, usage_count: 0 };
+        await setDoc(ref, folder);
+        setFolders(prev => [...prev, { ...folder, id: ref.id }]);
+        return { ...folder, id: ref.id };
     }
 
     // Rename folder
     async function renameFolder(id, newName) {
-        const { error } = await db.from('folders').update({ name: newName }).eq('id', id);
-        if (error) throw error;
+        await updateDoc(doc(userCollection('folders'), id), { name: newName });
         setFolders(prev => prev.map(f => f.id === id ? { ...f, name: newName } : f));
     }
 
-    // Delete folder
+    // Delete folder and the links inside it (links first, folder last)
     async function deleteFolder(id) {
-        const { error } = await db.from('folders').delete().eq('id', id);
-        if (error) throw error;
+        const inside = tools.filter(t => t.folder_id === id);
+        await commitInBatches([
+            ...inside.map(t => batch => batch.delete(doc(userCollection('tools'), t.id))),
+            batch => batch.delete(doc(userCollection('folders'), id))
+        ]);
         setFolders(prev => prev.filter(f => f.id !== id));
         setTools(prev => prev.filter(t => t.folder_id !== id));
     }
 
     // Increment folder usage count
     async function incrementFolderUsage(folderId) {
-        if (!folderId) return;
-        const folder = folders.find(f => f.id === folderId);
-        if (!folder) return;
-        
+        if (!folders.some(f => f.id === folderId)) return;
         try {
-            const newCount = (folder.usage_count || 0) + 1;
-            const { error } = await db.from('folders').update({ usage_count: newCount }).eq('id', folderId);
-            if (error) throw error;
-            setFolders(prev => {
-                const updated = prev.map(f => f.id === folderId ? { ...f, usage_count: newCount } : f);
-                return [...updated].sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0));
-            });
+            await updateDoc(doc(userCollection('folders'), folderId), { usage_count: increment(1) });
+            setFolders(prev => prev
+                .map(f => f.id === folderId ? { ...f, usage_count: (f.usage_count || 0) + 1 } : f)
+                .sort(byUsage));
         } catch(e) {
             console.error('Failed to increment folder usage:', e);
         }
     }
 
-    // Insert new tool
+    // Insert new tool at the top of its folder
     async function insertTool(tool) {
-    const currentUser = await getUser();
-    if (!currentUser) throw new Error('Not signed in — please refresh the page');
+        const duplicate = tools.find(t =>
+            t.url.trim().toLowerCase() === tool.url.trim().toLowerCase()
+        );
+        if (duplicate) throw new Error('This URL is already saved');
 
-    // Duplicate URL check
-    const duplicate = tools.find(t => 
-        t.url.trim().toLowerCase() === tool.url.trim().toLowerCase()
-    );
-    if (duplicate) throw new Error('This URL is already saved');
+        const folderId = tool.folder_id || null;
+        const { id, ...fields } = tool;
+        const data = { ...fields, folder_id: folderId, position: 0 };
+        const shifted = new Map(tools
+            .filter(t => t.folder_id === folderId)
+            .map(t => [t.id, (t.position || 0) + 1]));
 
-    // Shift all existing entries in this folder up by 1
-    const folderId = tool.folder_id || null;
-    const toolsInFolder = tools.filter(t => t.folder_id === folderId);
-    for (const t of toolsInFolder) {
-        await db.from('tools').update({ position: (t.position || 0) + 1 }).eq('id', t.id);
+        // The new link goes in first so it is never lost if a later batch fails
+        await commitInBatches([
+            batch => batch.set(doc(userCollection('tools'), id), data),
+            ...[...shifted].map(([toolId, position]) => batch =>
+                batch.update(doc(userCollection('tools'), toolId), { position }))
+        ]);
+        setTools(prev => [
+            { ...data, id },
+            ...prev.map(t => shifted.has(t.id) ? { ...t, position: shifted.get(t.id) } : t)
+        ].sort(byPosition));
     }
-
-    // Insert new entry at position 0 (top)
-    const { error } = await db.from('tools').insert([{ ...tool, user_id: currentUser.id, position: 0 }]);
-    if (error) throw error;
-    await loadTools();
-}
 
     // Update tools order
     async function updateToolsOrder(newOrderedTools) {
-        const currentUser = await getUser();
-        if (!currentUser) return;
+        const positions = new Map(newOrderedTools.map((t, index) => [t.id, index]));
 
         // Optimistically update local state
-        setTools(prev => {
-            const otherTools = prev.filter(t => !newOrderedTools.find(nt => nt.id === t.id));
-            const updatedTools = newOrderedTools.map((t, index) => ({ ...t, position: index }));
-            return [...updatedTools, ...otherTools].sort((a, b) => {
-                if (a.position !== null && b.position !== null) return a.position - b.position;
-                if (a.position !== null) return -1;
-                if (b.position !== null) return 1;
-                return new Date(b.added_at) - new Date(a.added_at);
-            });
-        });
+        setTools(prev => prev
+            .map(t => positions.has(t.id) ? { ...t, position: positions.get(t.id) } : t)
+            .sort(byPosition));
 
         try {
-            // Update Supabase
-            const updates = newOrderedTools.map((tool, index) => {
-                return db.from('tools').update({ position: index }).eq('id', tool.id);
-            });
-            await Promise.all(updates);
+            await commitInBatches([...positions].map(([id, position]) => batch =>
+                batch.update(doc(userCollection('tools'), id), { position })));
         } catch (e) {
             console.error('Failed to update tools order:', e);
-            await loadTools(); // Rollback on error
+            window.showToast('Could not save the new order', 'error');
+            await reload().catch(err => console.error('Load error:', err));
         }
     }
 
     // Update existing tool
     async function updateToolInDB(tool) {
-        const currentUser = await getUser();
-        if (!currentUser) throw new Error('Not signed in — please refresh the page');
-        const { error } = await db.from('tools').update({ 
-            name: tool.name, url: tool.url, description: tool.description, 
-            tags: tool.tags, benefits: tool.benefits, icon: tool.icon, 
-            source: tool.source, folder_id: tool.folder_id 
-        }).eq('id', tool.id);
-        if (error) throw error;
-        await loadTools();
+        const changes = {
+            name: tool.name, url: tool.url, description: tool.description,
+            tags: tool.tags, benefits: tool.benefits, icon: tool.icon,
+            source: tool.source, folder_id: tool.folder_id
+        };
+        await updateDoc(doc(userCollection('tools'), tool.id), changes);
+        setTools(prev => prev.map(t => t.id === tool.id ? { ...t, ...changes } : t));
     }
 
     // Delete tool
     async function deleteToolFromDB(id) {
-        const currentUser = await getUser();
-        if (!currentUser) throw new Error('Not signed in — please refresh the page');
-        const { error } = await db.from('tools').delete().eq('id', id);
-        if (error) throw error;
-        await loadTools();
+        await deleteDoc(doc(userCollection('tools'), id));
+        setTools(prev => prev.filter(t => t.id !== id));
+    }
+
+    // Import links and folders. Anything already in the account is left alone,
+    // so running the same import twice is safe.
+    async function importData(newTools, newFolders) {
+        const haveTools = new Set(tools.map(t => t.id));
+        const haveFolders = new Set(folders.map(f => f.id));
+        const toolsToAdd = newTools.filter(t => !haveTools.has(t.id));
+        const foldersToAdd = newFolders.filter(f => !haveFolders.has(f.id));
+        const knownFolders = new Set([...haveFolders, ...newFolders.map(f => f.id)]);
+
+        const save = (name, row) => batch => {
+            // eslint-disable-next-line no-unused-vars
+            const { id, owner, ...data } = row;
+            batch.set(doc(userCollection(name), id), data);
+        };
+        try {
+            await commitInBatches([
+                ...foldersToAdd.map(f => save('folders', f)),
+                ...toolsToAdd.map(t => save('tools', {
+                    ...t, folder_id: knownFolders.has(t.folder_id) ? t.folder_id : null
+                }))
+            ]);
+        } finally {
+            await reload();
+        }
+        return { tools: toolsToAdd.length, folders: foldersToAdd.length };
     }
 
     // Toggle select mode
@@ -255,19 +246,34 @@ export function AppProvider({ children }) {
         setSelectedItems(new Set());
     }
 
-    // Initialize app
+    // Follow sign-in state and load the user's data
     useEffect(() => {
-        async function init() {
-            setLoading(true);
-            const currentUser = await getUser();
+        if (!auth) return;
+        let latest = 0;
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            const run = ++latest;
+            setUser(currentUser);
+            setLoadError(null);
             if (currentUser) {
-                setUser(currentUser);
-                await loadFolders();
-                await loadTools();
+                setLoading(true);
+                try {
+                    const data = await loadAll(currentUser.uid);
+                    if (run !== latest) return;
+                    setFolders(data.folders);
+                    setTools(data.tools);
+                } catch(e) {
+                    if (run !== latest) return;
+                    console.error('Load error:', e);
+                    setLoadError(e);
+                }
+            } else {
+                setFolders([]);
+                setTools([]);
             }
             setLoading(false);
-        }
-        init();
+        });
+        return () => { latest = -1; unsubscribe(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const value = {
@@ -285,8 +291,8 @@ export function AppProvider({ children }) {
         displayMode,
         setDisplayMode,
         loading,
-        loadTools,
-        loadFolders,
+        loadError,
+        importData,
         createFolder,
         renameFolder,
         deleteFolder,
@@ -294,7 +300,6 @@ export function AppProvider({ children }) {
         insertTool,
         updateToolInDB,
         deleteToolFromDB,
-        getUser,
         selectMode,
         setSelectMode,
         reorderMode,

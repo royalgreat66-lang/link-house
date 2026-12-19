@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { db } from '../../utils/supabase';
+import { signOut } from 'firebase/auth';
+import { auth } from '../../utils/firebase';
 import { useApp } from '../../context/AppContext';
 import Spinner from '../Spinner/Spinner';
 import './UserBar.css';
 
-export default function UserBar({ toggleSidebarMobile, exportJSON }) {
+export default function UserBar({ toggleSidebarMobile, exportJSON, openImport }) {
     const { user } = useApp();
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
@@ -12,7 +13,7 @@ export default function UserBar({ toggleSidebarMobile, exportJSON }) {
     const handleSignOut = async () => {
         setIsSigningOut(true);
         try { 
-            await db.auth.signOut(); 
+            await signOut(auth); 
         } catch(e) {}
         window.location.reload();
     };
@@ -38,9 +39,17 @@ export default function UserBar({ toggleSidebarMobile, exportJSON }) {
             >
                 ☰
             </button>
-            <span id="userEmail">{user?.email || user?.user_metadata?.user_name || 'Signed in'}</span>
+            <span id="userEmail">{user?.email || user?.displayName || 'Signed in'}</span>
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                <button 
+                <button
+                    className="export-btn"
+                    onClick={openImport}
+                    title="Import links and folders from Supabase"
+                    style={{ padding: '6px 14px', fontSize: '0.78rem' }}
+                >
+                    ⬆ Import
+                </button>
+                <button
                     className="export-btn" 
                     onClick={handleExport} 
                     disabled={isExporting}

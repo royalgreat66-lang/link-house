@@ -1,0 +1,33 @@
+.import-modal .modal-body {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+.import-files {
+    margin-bottom: 16px;
+}
+
+.import-account {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.import-account input {
+    margin-top: 5px;
+}
+
+.import-warning {
+    color: var(--warning);
+    margin-top: 10px;
+}
+
+.import-error {
+    color: var(--error);
+    margin-top: 10px;
+}

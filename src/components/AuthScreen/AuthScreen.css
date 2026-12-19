@@ -27,7 +27,7 @@
     margin-top: 6px;
 }
 
-.github-btn {
+.google-btn {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -44,8 +44,20 @@
     margin-top: 8px;
 }
 
-.github-btn:hover {
+.google-btn:hover {
     background: #2f363d;
     transform: translateY(-1px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.google-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#authScreen .auth-error {
+    color: var(--error);
+    max-width: 420px;
+    text-align: center;
+    padding: 0 20px;
 }

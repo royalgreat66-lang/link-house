@@ -31,6 +31,8 @@ import Modal from './components/Modal/Modal';
 import BulkActionBar from './components/BulkActionBar/BulkActionBar';
 import FolderPickerModal from './components/FolderPickerModal/FolderPickerModal';
 import ConfirmModal from './components/ConfirmModal/ConfirmModal';
+import ImportModal from './components/ImportModal/ImportModal';
+import LoadError from './components/LoadError/LoadError';
 import ToastContainer from './components/ToastContainer/ToastContainer';
 import EmptyState from './components/EmptyState/EmptyState';
 import backgroundSvg from './assets/background.svg';
@@ -38,11 +40,10 @@ import './main.css';
 
 function AppContent() {
     const {
-        user, loading, tools, folders, currentView, currentFolderId,
+        user, loading, loadError, tools, folders, currentView, currentFolderId,
         activeFilters, searchQuery, displayMode,
         setCurrentView, setCurrentFolderId, setActiveFilters, setSearchQuery, setDisplayMode,
         insertTool, updateToolInDB, deleteToolFromDB, createFolder, renameFolder, deleteFolder,
-        getUser,
         selectMode, selectedItems, toggleSelectMode, clearSelection, toggleSelection,
         reorderMode, toggleReorderMode, updateToolsOrder, incrementFolderUsage
     } = useApp();
@@ -53,6 +54,7 @@ function AppContent() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [folderPickerOpen, setFolderPickerOpen] = useState(false);
     const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const [isBulkDeleting, setIsBulkDeleting] = useState(false);
     const [activeId, setActiveId] = useState(null);
 
@@ -343,6 +345,10 @@ function AppContent() {
         return <AuthScreen />;
     }
 
+    if (loadError) {
+        return <LoadError error={loadError} />;
+    }
+
     return (
         <>
             <img
@@ -364,6 +370,7 @@ function AppContent() {
             <UserBar 
                 toggleSidebarMobile={toggleSidebarMobile} 
                 exportJSON={exportJSON}
+                openImport={() => setImportOpen(true)}
             />
             
             <div className="app-layout" id="appLayout">
@@ -479,6 +486,8 @@ function AppContent() {
                 message={`Are you sure you want to delete ${selectedItems.size} selected ${selectedItems.size === 1 ? 'item' : 'items'}? This action cannot be undone.`}
                 isLoading={isBulkDeleting}
             />
+
+            {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
 
             <ToastContainer />
         </>
