@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { esc } from '../../utils/helpers';
 import FolderModal from '../FolderModal/FolderModal';
 import ConfirmModal from '../ConfirmModal/ConfirmModal';
 import './Sidebar.css';
@@ -11,10 +10,14 @@ export default function Sidebar({ isOpen, onClose, switchView, createFolder, ren
     const [confirmModalOpen, setConfirmModalOpen] = useState(false);
     const [folderToDelete, setFolderToDelete] = useState(null);
     const [folderToRename, setFolderToRename] = useState(null);
+    const [folderSearch, setFolderSearch] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
 
     const looseCount = tools.filter(t => !t.folder_id).length;
     const everythingCount = tools.length;
+
+    const query = folderSearch.trim().toLowerCase();
+    const shownFolders = folders.filter(f => (f.name || '').toLowerCase().includes(query));
 
     const handleCreateFolder = () => {
         setFolderModalOpen(true);
@@ -28,10 +31,12 @@ export default function Sidebar({ isOpen, onClose, switchView, createFolder, ren
             } else {
                 await createFolder(name);
             }
+            window.showToast(folderToRename ? 'Folder renamed' : 'Folder created', 'success');
             setFolderModalOpen(false);
             setFolderToRename(null);
         } catch (e) {
             console.error('Failed to save folder:', e);
+            window.showToast('Could not save the folder. Please try again.', 'error');
         }
     };
 
@@ -44,10 +49,12 @@ export default function Sidebar({ isOpen, onClose, switchView, createFolder, ren
         setIsDeleting(true);
         try {
             await deleteFolder(folderToDelete);
+            window.showToast('Folder deleted', 'error');
             setConfirmModalOpen(false);
             setFolderToDelete(null);
         } catch (e) {
             console.error('Failed to delete folder:', e);
+            window.showToast('Could not delete the folder. Please try again.', 'error');
         } finally {
             setIsDeleting(false);
         }
@@ -81,15 +88,15 @@ export default function Sidebar({ isOpen, onClose, switchView, createFolder, ren
                 <div className="sidebar-divider"></div>
                 <div className="sidebar-section">
                     <div className="sidebar-title">Folders</div>
-                    <input type="text" className="folder-search" id="folderSearch" placeholder="Search folders..." autoComplete="off" />
+                    <input type="text" className="folder-search" id="folderSearch" placeholder="Search folders..." autoComplete="off" value={folderSearch} onChange={(e) => setFolderSearch(e.target.value)} />
                     <div id="folderList">
-                        {folders.map(folder => {
+                        {shownFolders.map(folder => {
                             const count = tools.filter(t => t.folder_id === folder.id).length;
                             const isActive = currentView === 'folder' && currentFolderId === folder.id;
                             return (
                                 <div key={folder.id} className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => switchView('folder', folder.id)}>
                                     <span className="nav-icon">📁</span>
-                                    <span>{esc(folder.name)}</span>
+                                    <span>{folder.name}</span>
                                     <div className="nav-actions">
                                         <button className="nav-action-btn" onClick={(e) => { e.stopPropagation(); handleRenameFolder(folder.id); }} title="Rename">✎</button>
                                         <button className="nav-action-btn delete" onClick={(e) => { e.stopPropagation(); handleDeleteFolder(folder.id); }} title="Delete">🗑</button>

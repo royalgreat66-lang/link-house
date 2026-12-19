@@ -19,7 +19,6 @@ export default function FolderModal({ isOpen, onClose, onSave, folder }) {
         e.preventDefault();
         if (name.trim()) {
             onSave(name.trim());
-            if (!folder) setName('');
         }
     };
 

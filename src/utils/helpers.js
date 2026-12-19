@@ -22,10 +22,6 @@ export function normalizeTags(tags) {
     return [];
 }
 
-export function esc(str) { 
-    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); 
-}
-
 export function getTimeAgo(date) {
     if(isNaN(date)) return 'Just now';
     const s = Math.floor((new Date() - date) / 1000);

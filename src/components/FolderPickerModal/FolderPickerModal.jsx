@@ -1,5 +1,4 @@
 import { useApp } from '../../context/AppContext';
-import { esc } from '../../utils/helpers';
 import './FolderPickerModal.css';
 
 export default function FolderPickerModal({ isOpen, onClose, onFolderSelect }) {
@@ -35,7 +34,7 @@ export default function FolderPickerModal({ isOpen, onClose, onFolderSelect }) {
                                 onClick={() => handleFolderClick(folder.id)}
                             >
                                 <span className="folder-icon">📁</span>
-                                <span>{esc(folder.name)}</span>
+                                <span>{folder.name}</span>
                             </div>
                         ))}
                     </div>

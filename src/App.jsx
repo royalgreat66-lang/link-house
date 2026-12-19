@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
     DndContext,
     closestCenter,
@@ -40,12 +40,12 @@ import './main.css';
 
 function AppContent() {
     const {
-        user, loading, loadError, tools, folders, currentView, currentFolderId,
+        user, loading, loadError, tools, currentView, currentFolderId,
         activeFilters, searchQuery, displayMode,
-        setCurrentView, setCurrentFolderId, setActiveFilters, setSearchQuery, setDisplayMode,
+        setCurrentView, setCurrentFolderId,
         insertTool, updateToolInDB, deleteToolFromDB, createFolder, renameFolder, deleteFolder,
         selectMode, selectedItems, toggleSelectMode, clearSelection, toggleSelection,
-        reorderMode, toggleReorderMode, updateToolsOrder, incrementFolderUsage
+        reorderMode, updateToolsOrder, incrementFolderUsage
     } = useApp();
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -78,13 +78,17 @@ function AppContent() {
         const { active, over } = event;
         setActiveId(null);
 
-        if (active.id !== over?.id) {
-            const oldIndex = filteredTools.findIndex((t) => t.id === active.id);
-            const newIndex = filteredTools.findIndex((t) => t.id === over.id);
-            
-            const newOrderedTools = arrayMove(filteredTools, oldIndex, newIndex);
-            await updateToolsOrder(newOrderedTools);
-        }
+        if (!over || active.id === over.id) return;
+
+        const oldIndex = filteredTools.findIndex((t) => t.id === active.id);
+        const newIndex = filteredTools.findIndex((t) => t.id === over.id);
+        const reordered = arrayMove(filteredTools, oldIndex, newIndex);
+
+        // Links hidden by a filter or search keep their places; only the visible
+        // ones swap among themselves.
+        const visibleIds = new Set(filteredTools.map((t) => t.id));
+        let next = 0;
+        await updateToolsOrder(viewTools.map((t) => visibleIds.has(t.id) ? reordered[next++] : t));
     };
 
     const dropAnimation = {
@@ -113,6 +117,7 @@ function AppContent() {
         setCurrentView(view);
         setCurrentFolderId(folderId);
         setSidebarOpen(false);
+        clearSelection();
         if (view === 'folder' && folderId) {
             incrementFolderUsage(folderId);
         }
@@ -184,43 +189,9 @@ function AppContent() {
         }
     };
 
-    const createFolderPrompt = () => {
-        const name = prompt('Enter a name for your new folder:');
-        if (name) {
-            createFolder(name).then(() => {
-                window.showToast('Folder created', 'success');
-            }).catch(e => {
-                window.showToast(e.message || 'Failed to create folder', 'error');
-            });
-        }
-    };
-
-    const renameFolderPrompt = (id) => {
-        const folder = folders.find(f => f.id === id);
-        if (folder) {
-            const newName = prompt('Enter a new name for this folder:', folder.name);
-            if (newName) {
-                renameFolder(id, newName).then(() => {
-                    window.showToast('Folder renamed', 'success');
-                }).catch(e => {
-                    window.showToast(e.message || 'Failed to rename folder', 'error');
-                });
-            }
-        }
-    };
-
-    const deleteFolderPrompt = (id) => {
-        const folder = folders.find(f => f.id === id);
-        if (folder) {
-            const count = tools.filter(t => t.folder_id === id).length;
-            if (confirm(`Delete "${folder.name}" and all ${count} links inside?`)) {
-                deleteFolder(id).then(() => {
-                    window.showToast('Folder deleted', 'error');
-                }).catch(e => {
-                    window.showToast(e.message || 'Failed to delete folder', 'error');
-                });
-            }
-        }
+    const removeFolder = async (id) => {
+        await deleteFolder(id);
+        if (currentView === 'folder' && currentFolderId === id) switchView('loose');
     };
 
     const exportJSON = () => {
@@ -251,9 +222,9 @@ function AppContent() {
     const handleBulkDelete = async () => {
         setIsBulkDeleting(true);
         try {
-            const count = selectedItems.size;
-            for (const toolId of selectedItems) {
-                await deleteToolFromDB(toolId);
+            const count = selectedTools.length;
+            for (const tool of selectedTools) {
+                await deleteToolFromDB(tool.id);
             }
             clearSelection();
             toggleSelectMode();
@@ -268,28 +239,29 @@ function AppContent() {
 
     const handleMoveToFolder = async (folderId) => {
         try {
-            const itemsToUpdate = tools.filter(t => selectedItems.has(t.id));
-            for (const tool of itemsToUpdate) {
+            const count = selectedTools.length;
+            for (const tool of selectedTools) {
                 await updateToolInDB({ ...tool, folder_id: folderId });
             }
             clearSelection();
             toggleSelectMode();
-            window.showToast(`${itemsToUpdate.length} items moved`, 'success');
+            window.showToast(`${count} items moved`, 'success');
         } catch (e) {
             window.showToast('Failed to move items', 'error');
         }
     };
 
+    const getViewTools = () => {
+        if (currentView === 'loose') return tools.filter(t => !t.folder_id);
+        if (currentView === 'folder') return tools.filter(t => t.folder_id === currentFolderId);
+        return tools;
+    };
+
     const getFiltered = () => {
-        let f = tools;
-        
-        if (currentView === 'loose') {
-            f = f.filter(t => !t.folder_id);
-        } else if (currentView === 'folder') {
-            f = f.filter(t => t.folder_id === currentFolderId);
-        }
-        
-        if (!activeFilters.includes('all')) {
+        let f = viewTools;
+
+        // Folders have no tag buttons, so tag filters do not apply there
+        if (currentView !== 'folder' && !activeFilters.includes('all')) {
             f = f.filter(t => {
                 const toolTags = Array.isArray(t.tags) ? t.tags : [];
                 return activeFilters.every(filter => toolTags.includes(filter));
@@ -307,7 +279,11 @@ function AppContent() {
         return f;
     };
 
-    const filteredTools = useMemo(() => getFiltered(), [tools, currentView, currentFolderId, activeFilters, searchQuery]);
+    const viewTools = getViewTools();
+    const filteredTools = getFiltered();
+
+    // Bulk actions only ever touch selected links that are on screen
+    const selectedTools = filteredTools.filter(t => selectedItems.has(t.id));
 
     if (loading) {
         return <LoadingScreen />;
@@ -353,7 +329,7 @@ function AppContent() {
                     switchView={switchView}
                     createFolder={createFolder}
                     renameFolder={renameFolder}
-                    deleteFolder={deleteFolder}
+                    deleteFolder={removeFolder}
                 />
                 
                 <main className="main-content" id="mainContent">
@@ -442,6 +418,7 @@ function AppContent() {
             />
 
             <BulkActionBar
+                count={selectedTools.length}
                 onDeleteClick={() => setConfirmDeleteOpen(true)}
                 onMoveToFolderClick={() => setFolderPickerOpen(true)}
                 isDeleting={isBulkDeleting}
@@ -458,7 +435,7 @@ function AppContent() {
                 onClose={() => setConfirmDeleteOpen(false)}
                 onConfirm={handleBulkDelete}
                 title="Delete Selected Items"
-                message={`Are you sure you want to delete ${selectedItems.size} selected ${selectedItems.size === 1 ? 'item' : 'items'}? This action cannot be undone.`}
+                message={`Are you sure you want to delete ${selectedTools.length} selected ${selectedTools.length === 1 ? 'item' : 'items'}? This action cannot be undone.`}
                 isLoading={isBulkDeleting}
             />
 

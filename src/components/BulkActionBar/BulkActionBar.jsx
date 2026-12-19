@@ -1,11 +1,7 @@
-import { useApp } from '../../context/AppContext';
 import Spinner from '../Spinner/Spinner';
 import './BulkActionBar.css';
 
-export default function BulkActionBar({ onDeleteClick, onMoveToFolderClick, isDeleting }) {
-    const { selectedItems } = useApp();
-    const count = selectedItems.size;
-
+export default function BulkActionBar({ count, onDeleteClick, onMoveToFolderClick, isDeleting }) {
     if (count === 0) return null;
 
     return (

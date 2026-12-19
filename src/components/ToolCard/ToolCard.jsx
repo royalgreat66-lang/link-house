@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useApp } from '../../context/AppContext';
-import { esc, normalizeTags, TAG_LABELS, getTimeAgo } from '../../utils/helpers';
+import { normalizeTags, TAG_LABELS, getTimeAgo } from '../../utils/helpers';
 import Spinner from '../Spinner/Spinner';
 import './ToolCard.css';
 
@@ -102,7 +102,7 @@ export default function ToolCard({ tool, editTool, removeToolById, selectMode, s
     const toolTags = normalizeTags(tool.tags);
     const folder = folders.find(f => f.id === tool.folder_id);
     const folderBadge = folder && currentView !== 'folder' ? (
-        <span className="folder-badge">{esc(folder.name)}</span>
+        <span className="folder-badge">{folder.name}</span>
     ) : null;
 
     const isSelected = selectedItems && selectedItems.has(tool.id);
@@ -252,7 +252,7 @@ export default function ToolCard({ tool, editTool, removeToolById, selectMode, s
                     {tool.icon ? (
                         <img 
                             src={iconUrl} 
-                            alt={esc(tool.name)} 
+                            alt={tool.name} 
                             onError={(e) => {
                                 e.target.style.display = 'none';
                                 e.target.parentElement.classList.add('fallback');
@@ -262,25 +262,25 @@ export default function ToolCard({ tool, editTool, removeToolById, selectMode, s
                     ) : initial}
                 </div>
                 <div className="tool-meta">
-                    <h3 className="tool-name" title={esc(tool.name)}>{esc(tool.name)}</h3>
+                    <h3 className="tool-name" title={tool.name}>{tool.name}</h3>
                     {selectMode || reorderMode ? (
                         <span className="tool-url">{domain}</span>
                     ) : (
-                        <a href={esc(tool.url)} target="_blank" rel="noopener" className="tool-url">{domain}</a>
+                        <a href={tool.url} target="_blank" rel="noopener" className="tool-url">{domain}</a>
                     )}
                 </div>
                 {folderBadge}
             </div>
-            <p className="tool-description">{esc(tool.description)}</p>
+            <p className="tool-description">{tool.description}</p>
             <div className="tool-tags">
                 {toolTags.map(tag => (
-                    <span key={tag} className="tag-pill">{esc(TAG_LABELS[tag] || tag)}</span>
+                    <span key={tag} className="tag-pill">{TAG_LABELS[tag] || tag}</span>
                 ))}
             </div>
             <div className="card-footer">
                 <div className="tool-source">
                     <span className="source-dot"></span>
-                    <span>{esc(tool.source || 'Microlink')} · {timeAgo}</span>
+                    <span>{tool.source || 'Microlink'} · {timeAgo}</span>
                 </div>
                 <div className="tool-actions">
                     <button className="action-btn visit" onClick={() => window.open(tool.url, '_blank')} title="Visit" disabled={selectMode || reorderMode}>↗</button>

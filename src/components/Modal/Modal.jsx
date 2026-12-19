@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { esc, ALL_TAGS, TAG_LABELS } from '../../utils/helpers';
+import { ALL_TAGS, TAG_LABELS } from '../../utils/helpers';
 import Spinner from '../Spinner/Spinner';
 import './Modal.css';
 
@@ -43,7 +43,7 @@ export default function Modal({ isOpen, onClose, tool, isEditing, doSave, doUpda
     };
 
     const folderOptions = folders.map(f => (
-        <option key={f.id} value={f.id} selected={tool.folder_id === f.id}>{esc(f.name)}</option>
+        <option key={f.id} value={f.id} selected={tool.folder_id === f.id}>{f.name}</option>
     ));
 
     return (

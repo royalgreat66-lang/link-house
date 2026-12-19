@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useApp } from '../../context/AppContext';
-import { esc } from '../../utils/helpers';
 import Spinner from '../Spinner/Spinner';
 import './ToolRow.css';
 
@@ -44,7 +43,7 @@ export default function ToolRow({ tool, editTool, removeToolById, selectMode, se
     const initial = (tool.name || '?').charAt(0).toUpperCase();
     const folder = folders.find(f => f.id === tool.folder_id);
     const folderBadge = folder && currentView !== 'folder' ? (
-        <span className="folder-badge">{esc(folder.name)}</span>
+        <span className="folder-badge">{folder.name}</span>
     ) : null;
 
     const isSelected = selectedItems && selectedItems.has(tool.id);
@@ -69,7 +68,7 @@ export default function ToolRow({ tool, editTool, removeToolById, selectMode, se
                 {tool.icon ? (
                     <img 
                         src={iconUrl} 
-                        alt={esc(tool.name)} 
+                        alt={tool.name} 
                         onError={(e) => {
                             e.target.style.display = 'none';
                             e.target.parentElement.classList.add('fallback');
@@ -79,11 +78,11 @@ export default function ToolRow({ tool, editTool, removeToolById, selectMode, se
                 ) : initial}
             </div>
             <div className="tool-meta">
-                <h3 className="tool-name">{esc(tool.name)}</h3>
+                <h3 className="tool-name">{tool.name}</h3>
                 {selectMode || reorderMode ? (
                     <span className="tool-url">{domain}</span>
                 ) : (
-                    <a href={esc(tool.url)} target="_blank" rel="noopener" className="tool-url">{domain}</a>
+                    <a href={tool.url} target="_blank" rel="noopener" className="tool-url">{domain}</a>
                 )}
             </div>
             {folderBadge}

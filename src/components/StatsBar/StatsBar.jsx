@@ -1,5 +1,5 @@
 import { useApp } from '../../context/AppContext';
-import { normalizeTags, getTimeAgo } from '../../utils/helpers';
+import { normalizeTags } from '../../utils/helpers';
 import './StatsBar.css';
 
 export default function StatsBar() {
@@ -27,8 +27,8 @@ export default function StatsBar() {
 
     const relevantTools = currentView === 'loose' ? tools.filter(t => !t.folder_id) : 
                          currentView === 'folder' ? tools.filter(t => t.folder_id === currentFolderId) : tools;
-    const last = relevantTools[0];
-    const lastAdded = last ? new Date(last.added_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+    const newest = Math.max(...relevantTools.map(t => new Date(t.added_at).getTime()).filter(t => !isNaN(t)));
+    const lastAdded = isFinite(newest) ? new Date(newest).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
 
     return (
         <div className="stats-bar" id="statsBar">
